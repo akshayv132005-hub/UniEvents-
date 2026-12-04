@@ -1022,8 +1022,11 @@ export default function App() {
   }
   const logout = () => {
     clearSession()
+    // Update the route in the same render as the session, so the guard never sees
+    // "logged out on a dashboard" and redirects to the login page.
+    window.location.hash = "/home"
+    setLocation(readHash())
     setSession(null)
-    navigate("home")
   }
   // On load, check the stored token is still valid (it expires after 1 day).
   useEffect(() => {

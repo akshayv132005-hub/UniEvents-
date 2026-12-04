@@ -907,7 +907,7 @@ body.no-scroll { overflow: hidden; }
   .ticket-list { grid-template-columns: 1fr; }
   .receipt-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard .stats-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .chart-grid, .dashboard .dash-grid.wide-side { grid-template-columns: 1fr; }
+  .chart-grid, .dashboard .dash-grid, .dashboard .dash-grid.wide-side { grid-template-columns: 1fr; }
   .dashboard .editor-layout { grid-template-columns: 1fr; }
   .dashboard .preview-card { position: static; }
   .dashboard .ticket-builder { grid-template-columns: 1fr 1fr; }

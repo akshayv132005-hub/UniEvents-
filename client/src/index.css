@@ -633,6 +633,10 @@ body.no-scroll { overflow: hidden; }
 .dashboard .stat p { color: var(--muted); }
 .dashboard .panel { border-radius: 12px; }
 .dashboard .dash-grid > *, .dashboard .stats > * { min-width: 0; }
+.dashboard :is(.editor-layout, .form-grid, .ticket-builder, .settings-grid) > * { min-width: 0; }
+.dashboard .field input, .dashboard .field select, .dashboard .field textarea { width: 100%; min-width: 0; }
+.dashboard .upload strong { font-size: 14px; }
+.dashboard .preview-card p { font-size: 14px; }
 
 /* Buttons used in dialogs */
 .btn-danger-solid { background: #b4323f; color: white; border-color: #b4323f; }
@@ -904,6 +908,9 @@ body.no-scroll { overflow: hidden; }
   .receipt-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard .stats-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .chart-grid, .dashboard .dash-grid.wide-side { grid-template-columns: 1fr; }
+  .dashboard .editor-layout { grid-template-columns: 1fr; }
+  .dashboard .preview-card { position: static; }
+  .dashboard .ticket-builder { grid-template-columns: 1fr 1fr; }
   .dtable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .dtable, .dtable tbody, .dtable tr, .dtable td { display: block; width: 100%; }
   .dtable tr { border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; margin-bottom: 10px; }
@@ -922,6 +929,7 @@ body.no-scroll { overflow: hidden; }
   .avatar-name, .avatar-btn > .icon { display: none; }
   .avatar-btn { padding: 3px; }
   .topbar-actions { gap: 4px; }
+  .popover { position: fixed; top: 64px; left: 8px; right: 8px; width: auto; max-width: none; }
   .dash-content { padding: 20px 14px 40px; }
   .dashboard .dash-title { flex-direction: column; align-items: stretch; }
   .modal-body, .modal-head, .modal-foot { padding-left: 16px; padding-right: 16px; }

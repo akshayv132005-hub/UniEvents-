@@ -2,6 +2,8 @@ import { ReactNode, useContext, useEffect, useMemo, useState } from "react"
 import Login from "./Login"
 import Register from "./Register"
 import { HOME_FOR_ROLE, Session, api, clearSession, loadSession, saveSession } from "./api"
+import DashboardShell, { DashKind } from "./dashboard/DashboardLayout"
+import { ADMIN_NOTIFICATIONS, CLUB_NOTIFICATIONS, STUDENT_NOTIFICATIONS } from "./dashboard/mockData"
 import { AuthContext, Button, Field, Icon, IconName, Logo, Navigate, QRCode, Stat, Toaster } from "./ui"
 
 type Route = "home" | "explore" | "categories" | "about" | "event" | "booking" | "login" | "signup" | "student" | "ticket" | "club" | "editor" | "super" | "profile"
@@ -968,94 +970,32 @@ function Booking({ navigate }: { navigate: Navigate }) {
   )
 }
 
+// The Figma dashboard pages now render inside the shared dashboard layout.
 function DashboardLayout({
   kind,
   route,
   navigate,
   children,
 }: {
-  kind: "student" | "club" | "super"
+  kind: DashKind
   route: Route
   navigate: Navigate
   children: ReactNode
 }) {
-  const { logout } = useContext(AuthContext)
-  const names = {
-    student: "Student portal",
-    club: "Club workspace",
-    super: "Platform admin",
-  }
-  const links =
-    kind === "student"
-      ? [
-          ["Overview", "home"],
-          ["My bookings", "ticket"],
-          ["Profile & settings", "user"],
-        ]
-      : kind === "club"
-        ? [
-            ["Overview", "home"],
-            ["Create event", "plus"],
-            ["Manage events", "calendar"],
-            ["Registrations", "users"],
-            ["Attendance", "check"],
-            ["Reports", "chart"],
-          ]
-        : [
-            ["Overview", "home"],
-            ["Manage users", "users"],
-            ["Club administrators", "user"],
-            ["Manage events", "calendar"],
-            ["Transactions", "ticket"],
-            ["Reports", "chart"],
-          ]
+  const subFor: Partial<Record<Route, string>> = { ticket: "tickets", profile: "profile", editor: "create" }
+  const [notes, setNotes] = useState(
+    kind === "student" ? STUDENT_NOTIFICATIONS : kind === "club" ? CLUB_NOTIFICATIONS : ADMIN_NOTIFICATIONS,
+  )
   return (
-    <div className="dashboard">
-      <aside className="dash-sidebar">
-        <Logo navigate={navigate} />
-        <p>{names[kind]}</p>
-        <nav>
-          {links.map(([label, icon], i) => (
-            <button
-              key={label}
-              className={i === 0 ? "active" : ""}
-              onClick={() => {
-                if (kind === "student" && i === 1) navigate("ticket")
-                else if (kind === "student" && i === 2) navigate("profile")
-                else if (kind === "club" && i === 1) navigate("editor")
-                else
-                  document
-                    .getElementById(label.toLowerCase().replace(" ", "-"))
-                    ?.scrollIntoView({ behavior: "smooth" })
-              }}
-            >
-              <Icon name={icon as IconName} />
-              {label}
-            </button>
-          ))}
-        </nav>
-        <Button variant="ghost" icon="logout" onClick={logout}>
-          Log out
-        </Button>
-      </aside>
-      <div className="dash-main">
-        <header>
-          <button className="dash-home" onClick={() => navigate("home")}>
-            <Icon name="arrow" />
-            Return to website
-          </button>
-          <div>
-            <button aria-label="Notifications">
-              <Icon name="bell" />
-            </button>
-            <span className="avatar">
-              {kind === "student" ? "NS" : kind === "club" ? "UC" : "SA"}
-            </span>
-          </div>
-        </header>
-        {children}
-      </div>
-    </div>
+    <DashboardShell
+      kind={kind}
+      sub={subFor[route] ?? ""}
+      navigate={navigate}
+      notifications={notes}
+      onMarkAllRead={() => setNotes(notes.map((n) => ({ ...n, read: true })))}
+    >
+      {children}
+    </DashboardShell>
   )
 }
 

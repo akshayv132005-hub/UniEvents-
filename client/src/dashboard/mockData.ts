@@ -215,6 +215,12 @@ export const CLUB_RECEIPTS: PaymentReceipt[] = [
   { _id: "rc07", bookingRef: "UEH-261217-0997", eventId: "ce02", studentName: "Ishara Gunasekara", studentEmail: "ishara.g@sjp.ac.lk", universityName: "University of Sri Jayewardenepura", amount: 1000, bankName: "Commercial Bank", referenceNo: "CMB-55017764", fileName: "ishara-slip.jpg", fileType: "image", submittedAt: "2026-11-30T14:00:00+05:30", paymentDeadline: "2026-12-01T12:00:00+05:30", status: "rejected", reviewedAt: "2026-11-30T17:45:00+05:30", rejectionReason: "The slip shows LKR 1,000 but the ticket is LKR 1,500." },
 ]
 
+export const CLUB_NOTIFICATIONS: Notification[] = [
+  { _id: "cn01", title: "New payment receipt", message: "Fathima Rizwan uploaded a receipt for Intro to IoT Workshop.", type: "payment", read: false, createdAt: fromNow(-0.6) },
+  { _id: "cn02", title: "Event almost full", message: "Intro to IoT Workshop has 92 of 120 places taken.", type: "booking", read: false, createdAt: fromNow(-5) },
+  { _id: "cn03", title: "Payout scheduled", message: "Your payout for 23 to 29 Nov is being processed.", type: "system", read: true, createdAt: "2026-11-30T10:00:00+05:30" },
+]
+
 // Registrations per week (last 8 weeks) for the line chart.
 export const CLUB_REGISTRATIONS_WEEKLY = [
   { week: "12 Oct", count: 14 },
@@ -275,6 +281,12 @@ export const TOP_UNIVERSITIES = [
   { name: "University of Kelaniya", short: "UoK", events: 17 },
   { name: "University of Peradeniya", short: "UoP", events: 14 },
   { name: "SLIIT", short: "SLIIT", events: 11 },
+]
+
+export const ADMIN_NOTIFICATIONS: Notification[] = [
+  { _id: "an01", title: "New organizer request", message: "Hasini Abeysekara (Photography Club, University of Kelaniya) is waiting for approval.", type: "system", read: false, createdAt: "2026-12-03T10:12:00+05:30" },
+  { _id: "an02", title: "Weekly payouts ready", message: "3 organizer payouts for 23 to 29 Nov are ready to be paid.", type: "payment", read: false, createdAt: "2026-11-30T09:00:00+05:30" },
+  { _id: "an03", title: "Failed transaction", message: "A card payment for Intro to Cloud Computing Workshop failed.", type: "payment", read: true, createdAt: "2026-12-02T21:14:00+05:30" },
 ]
 
 export const PLATFORM_ACTIVITY: Activity[] = [

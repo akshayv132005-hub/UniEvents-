@@ -144,7 +144,9 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean
       document.removeEventListener("keydown", onKey)
       trapStack.splice(trapStack.indexOf(me), 1)
       if (trapStack.length === 0) document.body.classList.remove("no-scroll")
-      previous?.focus?.()
+      // Return focus to the trigger; if it is gone (e.g. the booking changed), go to the main content.
+      if (previous && document.contains(previous)) previous.focus()
+      else document.getElementById("dash-main")?.focus()
     }
   }, [active, ref])
 }

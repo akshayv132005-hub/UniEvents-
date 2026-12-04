@@ -1,13 +1,18 @@
 // Student dashboard: Overview, My bookings, My tickets, Notifications and Profile.
-import { ReactNode, useState } from "react"
-import { Button, Field, Icon, IconName, Navigate, Stat, StatusBadge, Tone, useAuth } from "../ui"
+import { ReactNode, useEffect, useId, useState } from "react"
+import { Button, Field, Icon, IconName, Navigate, Stat, StatusBadge, Tone, toast, useAuth } from "../ui"
 import ComingSoon from "./ComingSoon"
 import DashboardLayout, {
+  ConfirmDialog,
   Countdown,
+  EmptyState,
   ErrorState,
+  Modal,
   LoadingView,
   colomboHour,
   formatDate,
+  formatDateTime,
+  formatLKR,
   formatPrice,
   formatTime,
   formatToday,
@@ -17,6 +22,7 @@ import DashboardLayout, {
   useNow,
 } from "./DashboardLayout"
 import {
+  BANK_DETAILS,
   Booking,
   EVENTS,
   EventSummary,
@@ -220,6 +226,363 @@ function Overview({
   )
 }
 
+// ---------- My bookings ----------
+
+type BookingTab = "all" | "confirmed" | "pending" | "closed"
+const TABS: { id: BookingTab; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "confirmed", label: "Confirmed" },
+  { id: "pending", label: "Pending" },
+  { id: "closed", label: "Cancelled or Expired" },
+]
+
+// Cancel rules: before the event, a Pending booking or a free Confirmed booking can be cancelled.
+// A paid Confirmed booking cannot (no-refund policy).
+function canCancel(b: Booking, now: number) {
+  const status = effectiveStatus(b, now)
+  if (eventStart(b) <= now) return false
+  return status === "pending" || (status === "confirmed" && b.totalAmount === 0)
+}
+
+function Bookings({
+  bookings,
+  setBookings,
+  navigate,
+}: {
+  bookings: Booking[]
+  setBookings: (update: (list: Booking[]) => Booking[]) => void
+  navigate: Navigate
+}) {
+  const now = useNow()
+  const { state, retry } = useMockLoad("student-bookings")
+  const [tab, setTab] = useState<BookingTab>("all")
+  const [query, setQuery] = useState("")
+  const [uploadFor, setUploadFor] = useState<Booking | null>(null)
+  const [cancelFor, setCancelFor] = useState<Booking | null>(null)
+  if (state === "loading") return <LoadingView label="Loading your bookings" />
+  if (state === "error") return <ErrorState onRetry={retry} />
+
+  const q = query.trim().toLowerCase()
+  // Upcoming events first (soonest first), then past events (most recent first).
+  const sorted = [...bookings].sort((a, b) => {
+    const pa = eventStart(a) <= now
+    const pb = eventStart(b) <= now
+    if (pa !== pb) return pa ? 1 : -1
+    return pa ? eventStart(b) - eventStart(a) : eventStart(a) - eventStart(b)
+  })
+  const inTab = (b: Booking) => tab === "all" || statusView(b, now).group === tab
+  const matches = (b: Booking) => {
+    const e = eventById(b.eventId)
+    return !q || [e.title, e.universityName, e.clubName, b.bookingRef].some((v) => v.toLowerCase().includes(q))
+  }
+  const visible = sorted.filter((b) => inTab(b) && matches(b))
+  const count = (t: BookingTab) => sorted.filter((b) => (t === "all" || statusView(b, now).group === t) && matches(b)).length
+
+  const submitProof = (b: Booking, fileName: string) => {
+    setBookings((list) =>
+      list.map((x) =>
+        x._id === b._id ? { ...x, paymentStatus: "awaiting_verification", receiptFileName: fileName, receiptSubmittedAt: new Date().toISOString() } : x,
+      ),
+    )
+    setUploadFor(null)
+    toast("Payment proof submitted. The organizer will verify it, and your booking won't expire while they check.")
+  }
+  const cancel = (b: Booking) => {
+    setBookings((list) =>
+      list.map((x) =>
+        x._id === b._id ? { ...x, status: "cancelled", cancelReason: "cancelled_by_student", cancelledAt: new Date().toISOString() } : x,
+      ),
+    )
+    setCancelFor(null)
+    toast(`Booking for ${eventById(b.eventId).title} cancelled.`)
+  }
+
+  return (
+    <div className="view">
+      <div className="toolbar">
+        <div className="tabs" role="group" aria-label="Filter bookings by status">
+          {TABS.map((t) => (
+            <button key={t.id} className={tab === t.id ? "active" : ""} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
+              {t.label} <span className="tab-count">{count(t.id)}</span>
+            </button>
+          ))}
+        </div>
+        <label className="search-field">
+          <Icon name="search" size={17} />
+          <span className="sr-only">Search bookings</span>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search event, university or booking ID" />
+        </label>
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {visible.length} booking{visible.length === 1 ? "" : "s"} shown
+      </p>
+
+      {visible.length === 0 ? (
+        <section className="panel">
+          <EmptyState
+            icon="ticket"
+            title={q ? "No bookings match your search" : "No bookings here yet"}
+            text={q ? "Try another event name or booking ID, or clear the search." : "When you book an event it will show up here."}
+            action={
+              q || tab !== "all"
+                ? {
+                    label: "Clear search and filters",
+                    onClick: () => {
+                      setQuery("")
+                      setTab("all")
+                    },
+                  }
+                : { label: "Explore events", onClick: () => navigate("explore") }
+            }
+          />
+        </section>
+      ) : (
+        <ul className="booking-list">
+          {visible.map((b) => (
+            <BookingCard
+              key={b._id}
+              booking={b}
+              now={now}
+              onViewTicket={() => navigate("student/tickets")}
+              onUpload={() => setUploadFor(b)}
+              onCancel={() => setCancelFor(b)}
+            />
+          ))}
+        </ul>
+      )}
+
+      {uploadFor && <UploadProofModal booking={uploadFor} onClose={() => setUploadFor(null)} onSubmit={(name) => submitProof(uploadFor, name)} />}
+      {cancelFor && (
+        <ConfirmDialog
+          title="Cancel this booking?"
+          message={
+            <>
+              <p>
+                <strong>{eventById(cancelFor.eventId).title}</strong> on {formatDate(eventById(cancelFor.eventId).startDate)}
+              </p>
+              <p>Your place will be released to other students. This can't be undone.</p>
+            </>
+          }
+          confirmLabel="Cancel booking"
+          onConfirm={() => cancel(cancelFor)}
+          onCancel={() => setCancelFor(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+function BookingCard({
+  booking: b,
+  now,
+  onViewTicket,
+  onUpload,
+  onCancel,
+}: {
+  booking: Booking
+  now: number
+  onViewTicket: () => void
+  onUpload: () => void
+  onCancel: () => void
+}) {
+  const e = eventById(b.eventId)
+  const view = statusView(b, now)
+  const status = effectiveStatus(b, now)
+  const paidConfirmed = status === "confirmed" && b.totalAmount > 0
+  const upcoming = eventStart(b) > now
+  const method = b.paymentMethod === "pay_later" ? " · Pay Later (bank transfer)" : b.paymentMethod === "pay_now" ? " · Paid online" : ""
+  return (
+    <li className={`booking-card booking-${view.tone}`}>
+      <div className="booking-card-head">
+        <DateTile iso={e.startDate} />
+        <div className="row-main">
+          <h3>{e.title}</h3>
+          <span>
+            {formatDate(e.startDate)} · {formatTime(e.startDate)} · {e.venue}
+          </span>
+          <small>
+            Booking {b.bookingRef} · {formatPrice(b.totalAmount)}
+            {method}
+          </small>
+        </div>
+        <StatusBadge tone={view.tone}>{view.label}</StatusBadge>
+      </div>
+
+      {status === "pending" && b.paymentStatus === "unpaid" && b.paymentDeadline && (
+        <div className="pay-box">
+          <Countdown to={b.paymentDeadline} now={now} prefix="Time left to pay:" endedText="Payment window ended" />
+          <p className="pay-note">
+            Transfer {formatLKR(b.totalAmount)} and upload the slip before {formatDateTime(b.paymentDeadline)}. Use <strong>{b.bookingRef}</strong> as the
+            reference.
+          </p>
+          <BankDetails />
+        </div>
+      )}
+      {status === "pending" && b.paymentStatus === "awaiting_verification" && (
+        <p className="info-line">
+          <Icon name="receipt" size={16} />
+          <span>
+            Receipt <strong>{b.receiptFileName}</strong> sent {b.receiptSubmittedAt ? formatDateTime(b.receiptSubmittedAt) : ""}. The organizer will verify it.
+            Your booking won't expire while it's being checked.
+          </span>
+        </p>
+      )}
+      {view.group === "closed" && (
+        <p className="info-line reason">
+          <Icon name="info" size={16} />
+          {status === "expired" ? "Payment window ended" : "Cancelled by you"}
+          {b.cancelledAt && status === "cancelled" ? ` on ${formatDate(b.cancelledAt)}` : ""}
+        </p>
+      )}
+      {paidConfirmed && upcoming && (
+        <p className="info-line">
+          <Icon name="info" size={16} />
+          Paid bookings can't be cancelled online. Contact the organizer.
+        </p>
+      )}
+
+      {view.group !== "closed" && (
+        <div className="booking-actions">
+          {status === "confirmed" && (
+            <Button icon="qr" onClick={onViewTicket}>
+              View ticket
+            </Button>
+          )}
+          {status === "pending" && b.paymentStatus === "unpaid" && (
+            <Button icon="upload" onClick={onUpload}>
+              Upload payment proof
+            </Button>
+          )}
+          {canCancel(b, now) && (
+            <Button variant="danger" icon="x" onClick={onCancel}>
+              Cancel booking
+            </Button>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function BankDetails() {
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(BANK_DETAILS.accountNumber.replace(/\s/g, ""))
+      toast("Account number copied.")
+    } catch {
+      toast("Couldn't copy. Please select the number and copy it manually.", "error")
+    }
+  }
+  return (
+    <dl className="bank-details">
+      <div>
+        <dt>Bank</dt>
+        <dd>
+          {BANK_DETAILS.bankName}, {BANK_DETAILS.branch}
+        </dd>
+      </div>
+      <div>
+        <dt>Account name</dt>
+        <dd>{BANK_DETAILS.accountName}</dd>
+      </div>
+      <div>
+        <dt>Account number</dt>
+        <dd className="copy-row">
+          <span>{BANK_DETAILS.accountNumber}</span>
+          <button className="copy-btn" onClick={copy}>
+            <Icon name="copy" size={15} /> Copy <span className="sr-only">account number</span>
+          </button>
+        </dd>
+      </div>
+    </dl>
+  )
+}
+
+const MAX_BYTES = 5 * 1024 * 1024
+const ACCEPTED = ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+
+function UploadProofModal({ booking, onClose, onSubmit }: { booking: Booking; onClose: () => void; onSubmit: (fileName: string) => void }) {
+  const inputId = useId()
+  const [file, setFile] = useState<File | null>(null)
+  const [preview, setPreview] = useState<string | null>(null)
+  const [error, setError] = useState("")
+  const e = eventById(booking.eventId)
+
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview)
+  }, [preview])
+
+  const pick = (f: File | undefined) => {
+    setFile(null)
+    setPreview(null)
+    setError("")
+    if (!f) return
+    if (!ACCEPTED.includes(f.type)) return setError("Please choose a JPG, PNG or WebP image, or a PDF.")
+    if (f.size > MAX_BYTES) return setError(`That file is ${(f.size / 1024 / 1024).toFixed(1)} MB. The limit is 5 MB.`)
+    setFile(f)
+    if (f.type.startsWith("image/")) setPreview(URL.createObjectURL(f))
+  }
+
+  const submit = () => {
+    if (!file) return setError("Choose your payment slip or receipt first.")
+    onSubmit(file.name)
+  }
+
+  return (
+    <Modal
+      title="Upload payment proof"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button icon="upload" onClick={submit}>
+            Submit proof
+          </Button>
+        </>
+      }
+    >
+      <p className="modal-lead">
+        {e.title} · {formatLKR(booking.totalAmount)} · Reference <strong>{booking.bookingRef}</strong>
+      </p>
+      <label className="file-drop" htmlFor={inputId}>
+        <Icon name="upload" size={24} />
+        <strong>Choose a file</strong>
+        <small>JPG, PNG, WebP or PDF, up to 5 MB</small>
+        <input
+          id={inputId}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          data-autofocus
+          aria-describedby={error ? `${inputId}-err` : undefined}
+          aria-invalid={!!error}
+          onChange={(ev) => pick(ev.target.files?.[0])}
+        />
+      </label>
+      {error && (
+        <p className="field-error" id={`${inputId}-err`} role="alert">
+          <Icon name="alert" size={14} /> {error}
+        </p>
+      )}
+      {file && (
+        <div className="file-preview">
+          {preview ? <img src={preview} alt={`Preview of ${file.name}`} /> : <Icon name="file" size={36} />}
+          <div>
+            <strong>{file.name}</strong>
+            <small>
+              {file.type === "application/pdf" ? "PDF" : "Image"} · {(file.size / 1024).toFixed(0)} KB
+            </small>
+          </div>
+        </div>
+      )}
+      <p className="muted-note">
+        <Icon name="info" size={14} /> Demo only: the file stays in your browser and is not uploaded.
+      </p>
+    </Modal>
+  )
+}
+
 function RecommendedCard({ event, navigate }: { event: EventSummary; navigate: Navigate }) {
   const left = event.capacity - event.registeredCount
   return (
@@ -325,13 +688,14 @@ function Profile() {
 
 export default function StudentDashboard({ sub, navigate }: { sub: string; navigate: Navigate }) {
   // Mock state lives here so it survives switching between sub-views.
-  const [bookings] = useState<Booking[]>(STUDENT_BOOKINGS)
+  const [bookings, setBookings] = useState<Booking[]>(STUDENT_BOOKINGS)
   const [tickets] = useState<Ticket[]>(STUDENT_TICKETS)
   const [notifications, setNotifications] = useState<Notification[]>(STUDENT_NOTIFICATIONS)
   const markAllRead = () => setNotifications((list) => list.map((n) => ({ ...n, read: true })))
 
   let view: ReactNode
   if (sub === "") view = <Overview bookings={bookings} tickets={tickets} notifications={notifications} navigate={navigate} />
+  else if (sub === "bookings") view = <Bookings bookings={bookings} setBookings={setBookings} navigate={navigate} />
   else if (sub === "profile") view = <Profile />
   else view = <ComingSoon kind="student" sub={sub} navigate={navigate} />
 

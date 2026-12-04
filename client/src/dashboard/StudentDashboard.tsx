@@ -682,6 +682,44 @@ function Tickets({ bookings, tickets, navigate }: { bookings: Booking[]; tickets
   )
 }
 
+// ---------- Notifications (simple list) ----------
+
+function Notifications({ notifications, onMarkAllRead }: { notifications: Notification[]; onMarkAllRead: () => void }) {
+  const now = useNow(60_000)
+  const unread = notifications.filter((n) => !n.read).length
+  return (
+    <section className="panel" aria-labelledby="all-notifications">
+      <div className="panel-head">
+        <h2 id="all-notifications">
+          All notifications {unread > 0 && <span className="tab-count">{unread} unread</span>}
+        </h2>
+        {unread > 0 && (
+          <Button variant="secondary" icon="check" onClick={onMarkAllRead}>
+            Mark all as read
+          </Button>
+        )}
+      </div>
+      <ul className="notif-list">
+        {notifications.map((n) => (
+          <li key={n._id} className={n.read ? "" : "unread"}>
+            <span className="notif-icon">
+              <Icon name={NOTIFICATION_ICON[n.type]} size={16} />
+            </span>
+            <div>
+              <strong>
+                {n.title}
+                {!n.read && <span className="sr-only"> (unread)</span>}
+              </strong>
+              <p>{n.message}</p>
+              <small>{timeAgo(n.createdAt, now)}</small>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function RecommendedCard({ event, navigate }: { event: EventSummary; navigate: Navigate }) {
   const left = event.capacity - event.registeredCount
   return (
@@ -796,6 +834,7 @@ export default function StudentDashboard({ sub, navigate }: { sub: string; navig
   if (sub === "") view = <Overview bookings={bookings} tickets={tickets} notifications={notifications} navigate={navigate} />
   else if (sub === "bookings") view = <Bookings bookings={bookings} setBookings={setBookings} navigate={navigate} />
   else if (sub === "tickets") view = <Tickets bookings={bookings} tickets={tickets} navigate={navigate} />
+  else if (sub === "notifications") view = <Notifications notifications={notifications} onMarkAllRead={markAllRead} />
   else if (sub === "profile") view = <Profile />
   else view = <ComingSoon kind="student" sub={sub} navigate={navigate} />
 

@@ -44,7 +44,7 @@ Line numbers refer to tag `dashboard-v0.2` (on GitHub, open the file at that tag
 | 2f | `client/src/dashboard/StudentDashboard.tsx` | 281-298 and 501-584 | Proof upload: state change to Awaiting verification, and the modal with type check, 5 MB limit and preview |
 | 2g | `client/src/dashboard/ClubDashboard.tsx` | 10-37 | Chart.js setup: registered components, brand colours, reduced motion, fixed-height responsive charts |
 | 2h | `client/src/dashboard/ClubDashboard.tsx` | 140-228 | The three charts (line, bar, doughnut) with text summaries |
-| 2i | `client/src/App.tsx` | 975-1047 | Sub-routes and the role guard (`redirectFor` and the redirect effect using `location.replace`) |
+| 2i | `client/src/App.tsx` | 975-1050 | Sub-routes and the role guard (`redirectFor` and the redirect effect using `location.replace`) |
 | 2j | `client/src/dashboard/mockData.ts` | 8-129 | Typed models: EventSummary, Booking, Ticket, PaymentReceipt, OrganizerRequest, Transaction, Payout, Notification, Activity |
 
 ## 3. Student UI (log in as the Student)
@@ -88,7 +88,7 @@ Line numbers refer to tag `dashboard-v0.2` (on GitHub, open the file at that tag
 | 6d | Error state with retry | Open http://localhost:5173/#/student/bookings?demo=error and reload the page ("We couldn't load this page", **Try again**) |
 | 6e | Coming in the next phase | http://localhost:5173/#/club/analytics (or any sidebar item marked "Soon") |
 | 6f | Role guard, wrong role | Logged in as the Student, open http://localhost:5173/#/club (redirected to the student dashboard with a toast) |
-| 6g | Role guard, logged out | Log out, open http://localhost:5173/#/super (redirected to the login page with a toast) |
+| 6g | Role guard, logged out | Click **Log out** (you land on the home page), then open http://localhost:5173/#/super (redirected to the login page with a toast) |
 
 ## What was implemented in this phase (for the report)
 

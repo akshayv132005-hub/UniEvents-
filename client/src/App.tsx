@@ -1,12 +1,14 @@
 import { ReactNode, useContext, useEffect, useMemo, useState } from "react"
 import Login from "./Login"
 import Register from "./Register"
-import { HOME_FOR_ROLE, Session, api, clearSession, loadSession, saveSession } from "./api"
-import DashboardShell, { DashKind } from "./dashboard/DashboardLayout"
-import { ADMIN_NOTIFICATIONS, CLUB_NOTIFICATIONS, STUDENT_NOTIFICATIONS } from "./dashboard/mockData"
-import { AuthContext, Button, Field, Icon, IconName, Logo, Navigate, QRCode, Stat, Toaster } from "./ui"
+import { HOME_FOR_ROLE, Role, Session, api, clearSession, loadSession, saveSession } from "./api"
+import AdminDashboard from "./dashboard/AdminDashboard"
+import ClubDashboard from "./dashboard/ClubDashboard"
+import { DashKind, NAV, ROLE_LABEL } from "./dashboard/DashboardLayout"
+import StudentDashboard from "./dashboard/StudentDashboard"
+import { AuthContext, Button, Icon, IconName, Logo, Navigate, QRCode, Toaster, toast } from "./ui"
 
-type Route = "home" | "explore" | "categories" | "about" | "event" | "booking" | "login" | "signup" | "student" | "ticket" | "club" | "editor" | "super" | "profile"
+type Route = "home" | "explore" | "categories" | "about" | "event" | "booking" | "login" | "signup" | "student"
 
 const photos = {
   students:
@@ -169,7 +171,7 @@ function Header({
             className={
               route === "student" ? "active mobile-only" : "mobile-only"
             }
-            onClick={() => navigate("student")}
+            onClick={() => navigate("student/bookings")}
           >
             My Bookings
           </button>
@@ -970,748 +972,38 @@ function Booking({ navigate }: { navigate: Navigate }) {
   )
 }
 
-// The Figma dashboard pages now render inside the shared dashboard layout.
-function DashboardLayout({
-  kind,
-  route,
-  navigate,
-  children,
-}: {
-  kind: DashKind
-  route: Route
-  navigate: Navigate
-  children: ReactNode
-}) {
-  const subFor: Partial<Record<Route, string>> = { ticket: "tickets", profile: "profile", editor: "create" }
-  const [notes, setNotes] = useState(
-    kind === "student" ? STUDENT_NOTIFICATIONS : kind === "club" ? CLUB_NOTIFICATIONS : ADMIN_NOTIFICATIONS,
-  )
-  return (
-    <DashboardShell
-      kind={kind}
-      sub={subFor[route] ?? ""}
-      navigate={navigate}
-      notifications={notes}
-      onMarkAllRead={() => setNotes(notes.map((n) => ({ ...n, read: true })))}
-    >
-      {children}
-    </DashboardShell>
-  )
+// ---------- hash routing: #/route or #/dashboard/sub-view ----------
+
+const PUBLIC_ROUTES = ["home", "explore", "categories", "about", "event", "booking", "login", "signup"] as const
+const DASHBOARDS: Record<DashKind, Role> = { student: "student", club: "club_admin", super: "super_admin" }
+// Old Figma routes that now live inside a dashboard.
+const ALIASES: Record<string, string> = { ticket: "student/tickets", profile: "student/profile", editor: "club/create" }
+
+function readHash() {
+  const [path] = window.location.hash.replace(/^#\/?/, "").split("?")
+  const [base = "", sub = ""] = path.split("/")
+  return { base, sub }
 }
 
-function StudentDashboard({ navigate }: { navigate: Navigate }) {
-  return (
-    <DashboardLayout kind="student" route="student" navigate={navigate}>
-      <div className="dash-content">
-        <div className="dash-title">
-          <div>
-            <span className="eyebrow">Wednesday, 20 August</span>
-            <h1>Welcome back, Nethmi.</h1>
-            <p>Here’s what’s happening in your campus world.</p>
-          </div>
-          <Button onClick={() => navigate("explore")}>Explore events</Button>
-        </div>
-        <div className="stats">
-          <Stat
-            icon="ticket"
-            label="Upcoming events"
-            value="3"
-            note="Next event in 8 days"
-          />
-          <Stat
-            icon="check"
-            label="Events attended"
-            value="12"
-            note="Across 6 categories"
-          />
-          <Stat
-            icon="calendar"
-            label="Saved events"
-            value="5"
-            note="2 closing soon"
-          />
-        </div>
-        <div className="dash-grid">
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Upcoming registered events</h2>
-              <button onClick={() => navigate("ticket")}>
-                View booking history
-              </button>
-            </div>
-            {events.slice(0, 3).map((e, i) => (
-              <div className="booking-row" key={e.id}>
-                <img src={e.image} alt="" />
-                <div>
-                  <strong>{e.title}</strong>
-                  <span>
-                    {e.date} · {e.time}
-                  </span>
-                  <small>{i === 0 ? "Paid · Ticket ready" : "Confirmed"}</small>
-                </div>
-                <Button variant="secondary" onClick={() => navigate("ticket")}>
-                  {i === 0 ? "View ticket" : "Details"}
-                </Button>
-              </div>
-            ))}
-          </section>
-          <aside className="panel profile-panel">
-            <span className="avatar large">NS</span>
-            <h2>Nethmi Silva</h2>
-            <p>University of Colombo</p>
-            <div>
-              <small>Student ID</small>
-              <strong>2023/ICT/104</strong>
-            </div>
-            <div>
-              <small>Member since</small>
-              <strong>January 2025</strong>
-            </div>
-            <Button
-              variant="secondary"
-              full
-              onClick={() => navigate("profile")}
-            >
-              Manage profile
-            </Button>
-          </aside>
-        </div>
-      </div>
-    </DashboardLayout>
-  )
-}
+const isDashboard = (base: string): base is DashKind => base in DASHBOARDS
 
-function TicketPage({ navigate }: { navigate: Navigate }) {
-  return (
-    <DashboardLayout kind="student" route="ticket" navigate={navigate}>
-      <div className="dash-content">
-        <button className="back" onClick={() => navigate("student")}>
-          <Icon name="arrow" />
-          Dashboard
-        </button>
-        <div className="dash-title">
-          <div>
-            <span className="eyebrow">My bookings</span>
-            <h1>Ticket details</h1>
-            <p>Present this QR code at the event entrance.</p>
-          </div>
-        </div>
-        <div className="ticket-full">
-          <div className="ticket-info">
-            <img src={events[0].image} alt="" />
-            <div>
-              <span className="status success">Confirmed · Paid</span>
-              <h2>{events[0].title}</h2>
-              <p>
-                <Icon name="calendar" />
-                Friday, 12 September 2025 · 9:00 AM
-              </p>
-              <p>
-                <Icon name="pin" />
-                Main Auditorium, University of Colombo
-              </p>
-              <div className="ticket-data">
-                <span>
-                  <small>Attendee</small>
-                  <strong>Nethmi Silva</strong>
-                </span>
-                <span>
-                  <small>Ticket</small>
-                  <strong>Student pass</strong>
-                </span>
-                <span>
-                  <small>Booking ID</small>
-                  <strong>UEH-250912-084</strong>
-                </span>
-                <span>
-                  <small>Payment</small>
-                  <strong>LKR 1,500 · Paid</strong>
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="ticket-qr">
-            <QRCode />
-            <strong>UEH-250912-084</strong>
-            <small>Scan once at entry</small>
-          </div>
-        </div>
-        <section className="panel history">
-          <div className="panel-head">
-            <h2>Booking history</h2>
-            <span>3 bookings</span>
-          </div>
-          {events.slice(0, 3).map((e, i) => (
-            <div className="history-row" key={e.id}>
-              <span>
-                <Icon name="calendar" />
-              </span>
-              <div>
-                <strong>{e.title}</strong>
-                <small>
-                  {e.date} · {e.venue}
-                </small>
-              </div>
-              <span className={`status ${i === 0 ? "success" : ""}`}>
-                {i === 0 ? "Upcoming" : "Attended"}
-              </span>
-              <strong>{e.price}</strong>
-            </div>
-          ))}
-        </section>
-      </div>
-    </DashboardLayout>
-  )
-}
-
-function Profile({ navigate }: { navigate: Navigate }) {
-  const [saved, setSaved] = useState(false)
-  return (
-    <DashboardLayout kind="student" route="profile" navigate={navigate}>
-      <div className="dash-content">
-        <div className="dash-title">
-          <div>
-            <span className="eyebrow">Account</span>
-            <h1>Profile & settings</h1>
-            <p>Keep your information and preferences up to date.</p>
-          </div>
-        </div>
-        <div className="settings-grid">
-          <section className="panel">
-            <h2>Profile information</h2>
-            <div className="profile-upload">
-              <span className="avatar large">NS</span>
-              <Button variant="secondary">Change photo</Button>
-            </div>
-            <div className="form-grid">
-              <Field label="Full name" placeholder="Nethmi Silva" />
-              <Field label="Student ID" placeholder="2023/ICT/104" />
-              <Field label="University email" placeholder="nethmi@cmb.ac.lk" />
-              <Field label="University" placeholder="University of Colombo" />
-            </div>
-            {saved && (
-              <p className="form-success">
-                <Icon name="check" />
-                Profile changes saved.
-              </p>
-            )}
-            <Button onClick={() => setSaved(true)}>Save changes</Button>
-          </section>
-          <aside>
-            <section className="panel">
-              <h2>Change password</h2>
-              <Field
-                label="Current password"
-                type="password"
-                placeholder="••••••••"
-              />
-              <Field
-                label="New password"
-                type="password"
-                placeholder="At least 8 characters"
-              />
-              <Button variant="secondary">Update password</Button>
-            </section>
-            <section className="panel">
-              <h2>Notifications</h2>
-              <label className="toggle-row">
-                <span>
-                  <strong>Event reminders</strong>
-                  <small>Before your registered events</small>
-                </span>
-                <input type="checkbox" defaultChecked />
-              </label>
-              <label className="toggle-row">
-                <span>
-                  <strong>Club updates</strong>
-                  <small>News from followed clubs</small>
-                </span>
-                <input type="checkbox" defaultChecked />
-              </label>
-              <Button
-                variant="danger"
-                icon="logout"
-                onClick={() => navigate("home")}
-              >
-                Log out
-              </Button>
-            </section>
-          </aside>
-        </div>
-      </div>
-    </DashboardLayout>
-  )
-}
-
-function ClubDashboard({ navigate }: { navigate: Navigate }) {
-  return (
-    <DashboardLayout kind="club" route="club" navigate={navigate}>
-      <div className="dash-content">
-        <div className="dash-title">
-          <div>
-            <span className="eyebrow">UoC Innovation Club</span>
-            <h1>Good morning, club team.</h1>
-            <p>Your events and registrations at a glance.</p>
-          </div>
-          <Button icon="plus" onClick={() => navigate("editor")}>
-            Create event
-          </Button>
-        </div>
-        <div className="stats">
-          <Stat
-            icon="calendar"
-            label="Live events"
-            value="4"
-            note="+1 this month"
-          />
-          <Stat
-            icon="users"
-            label="Registrations"
-            value="328"
-            note="+18% this term"
-          />
-          <Stat
-            icon="ticket"
-            label="Ticket sales"
-            value="LKR 186K"
-            note="LKR 42K pending payout"
-          />
-          <Stat
-            icon="check"
-            label="Attendance"
-            value="84%"
-            note="+6% from last event"
-          />
-        </div>
-        <div className="dash-grid club-grid">
-          <section className="panel" id="manage-events">
-            <div className="panel-head">
-              <h2>Manage events</h2>
-              <button>View all</button>
-            </div>
-            <div className="data-table">
-              <div className="table-head">
-                <span>Event</span>
-                <span>Status</span>
-                <span>Registrations</span>
-                <span>Revenue</span>
-                <span />
-              </div>
-              {events.slice(0, 4).map((e, i) => (
-                <div className="table-row" key={e.id}>
-                  <span>
-                    <img src={e.image} alt="" />
-                    <b>{e.title}</b>
-                  </span>
-                  <span className={`status ${i < 2 ? "success" : ""}`}>
-                    {i < 2 ? "Published" : "Draft"}
-                  </span>
-                  <span>{[92, 64, 48, 36][i]} / 120</span>
-                  <span>
-                    {i === 1 ? "Free" : `LKR ${[138, 96, 72, 54][i]},000`}
-                  </span>
-                  <Button variant="ghost" onClick={() => navigate("editor")}>
-                    <Icon name="edit" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </section>
-          <aside className="panel scan-panel" id="attendance">
-            <span>
-              <Icon name="check" size={25} />
-            </span>
-            <h2>Validate attendance</h2>
-            <p>
-              Use the event check-in tool to scan and validate student QR
-              tickets.
-            </p>
-            <div className="scanner">
-              <Icon name="search" size={36} />
-              <small>QR validation interface</small>
-            </div>
-            <Button full>Open scanner</Button>
-          </aside>
-        </div>
-        <section className="panel" id="registrations">
-          <div className="panel-head">
-            <h2>Recent registrations</h2>
-            <Button variant="secondary">Export list</Button>
-          </div>
-          <div className="simple-table">
-            {[
-              "Nethmi Silva",
-              "Akash Fernando",
-              "Tharushi Perera",
-              "Ravindu Jayasinghe",
-            ].map((name, i) => (
-              <div key={name}>
-                <span className="avatar">
-                  {name
-                    .split(" ")
-                    .map((n) => n[0])
-                    .join("")}
-                </span>
-                <strong>{name}</strong>
-                <span>
-                  {
-                    [
-                      "University of Colombo",
-                      "University of Moratuwa",
-                      "University of Kelaniya",
-                      "University of Peradeniya",
-                    ][i]
-                  }
-                </span>
-                <span>Student pass</span>
-                <span className="status success">Paid</span>
-              </div>
-            ))}
-          </div>
-        </section>
-        <section className="panel analytics" id="reports">
-          <div>
-            <span className="eyebrow">Reports & analytics</span>
-            <h2>Registration momentum</h2>
-            <p>Registrations are 18% higher than this point last term.</p>
-          </div>
-          <div className="bar-chart">
-            {[38, 52, 44, 67, 62, 85, 78, 94].map((n, i) => (
-              <i key={i} style={{ height: `${n}%` }} />
-            ))}
-          </div>
-        </section>
-      </div>
-    </DashboardLayout>
-  )
-}
-
-function EventEditor({ navigate }: { navigate: Navigate }) {
-  const [published, setPublished] = useState(false)
-  return (
-    <DashboardLayout kind="club" route="editor" navigate={navigate}>
-      <div className="dash-content">
-        <button className="back" onClick={() => navigate("club")}>
-          <Icon name="arrow" />
-          Back to events
-        </button>
-        <div className="dash-title">
-          <div>
-            <span className="eyebrow">Event workspace</span>
-            <h1>Create a new event</h1>
-            <p>Add the details students need to discover and register.</p>
-          </div>
-          <div className="button-row">
-            <Button variant="secondary">Save draft</Button>
-            <Button onClick={() => setPublished(true)}>Publish event</Button>
-          </div>
-        </div>
-        {published && (
-          <div className="success-banner">
-            <Icon name="check" />
-            Event published successfully. It is now visible in Explore Events.
-          </div>
-        )}
-        <div className="editor-layout">
-          <form className="panel editor-form">
-            <h2>Event information</h2>
-            <Field
-              label="Event title"
-              placeholder="e.g. Campus Innovation Summit 2025"
-            />
-            <label className="field">
-              <span>Event description</span>
-              <textarea
-                rows={6}
-                placeholder="Tell students what makes this event worth attending..."
-              />
-            </label>
-            <label className="field">
-              <span>Event image</span>
-              <div className="upload">
-                <Icon name="plus" />
-                <strong>Upload event cover</strong>
-                <small>PNG or JPG · Recommended 1600 × 900</small>
-              </div>
-            </label>
-            <div className="form-grid">
-              <label className="field">
-                <span>Category</span>
-                <select>
-                  <option>Workshops</option>
-                  <option>Seminars</option>
-                  <option>Sports</option>
-                  <option>Cultural</option>
-                </select>
-              </label>
-              <Field label="Venue" placeholder="Main Auditorium" />
-              <Field label="Date" type="date" />
-              <Field label="Start time" type="time" />
-              <Field label="Registration deadline" type="date" />
-            </div>
-            <h2>Tickets</h2>
-            <div className="ticket-builder">
-              <Field label="Ticket name" placeholder="Student pass" />
-              <Field label="Price (LKR)" type="number" placeholder="1500" />
-              <Field label="Quantity" type="number" placeholder="120" />
-              <Button variant="ghost">Remove</Button>
-            </div>
-            <Button variant="secondary" icon="plus">
-              Add ticket type
-            </Button>
-          </form>
-          <aside className="panel preview-card">
-            <span className="eyebrow">Live preview</span>
-            <div className="preview-image">
-              <Icon name="plus" />
-              <small>Event cover</small>
-            </div>
-            <h2>Your event title</h2>
-            <p>Your event summary will appear here as you add details.</p>
-            <div className="detail-row">
-              <Icon name="calendar" />
-              <span>Date and time</span>
-            </div>
-            <div className="detail-row">
-              <Icon name="pin" />
-              <span>Venue</span>
-            </div>
-            <Button full>Register now</Button>
-          </aside>
-        </div>
-      </div>
-    </DashboardLayout>
-  )
-}
-
-function SuperDashboard({ navigate }: { navigate: Navigate }) {
-  const [tab, setTab] = useState<"overview" | "users" | "reports">("overview")
-  return (
-    <DashboardLayout kind="super" route="super" navigate={navigate}>
-      <div className="dash-content">
-        <div className="dash-title">
-          <div>
-            <span className="eyebrow">Platform administration</span>
-            <h1>
-              {tab === "overview"
-                ? "UniEvent Hub overview"
-                : tab === "users"
-                  ? "User management"
-                  : "Reports & analytics"}
-            </h1>
-            <p>Monitor platform health, activity and university communities.</p>
-          </div>
-          <div className="button-row">
-            <Button
-              variant={tab === "users" ? "primary" : "secondary"}
-              onClick={() => setTab("users")}
-            >
-              Manage users
-            </Button>
-            <Button
-              variant={tab === "reports" ? "primary" : "secondary"}
-              onClick={() => setTab("reports")}
-            >
-              Reports
-            </Button>
-          </div>
-        </div>
-        {tab === "overview" && (
-          <>
-            <div className="stats">
-              <Stat
-                icon="users"
-                label="Total users"
-                value="8,482"
-                note="+12.4% this month"
-              />
-              <Stat
-                icon="calendar"
-                label="Active events"
-                value="124"
-                note="18 awaiting review"
-              />
-              <Stat
-                icon="ticket"
-                label="Transactions"
-                value="LKR 4.8M"
-                note="This academic term"
-              />
-              <Stat
-                icon="chart"
-                label="Commission"
-                value="LKR 240K"
-                note="LKR 88K pending payout"
-              />
-            </div>
-            <div className="dash-grid">
-              <section className="panel">
-                <div className="panel-head">
-                  <h2>Platform activity</h2>
-                  <select>
-                    <option>Last 30 days</option>
-                  </select>
-                </div>
-                <div className="large-chart">
-                  <div className="chart-lines">
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                  <svg viewBox="0 0 500 180" preserveAspectRatio="none">
-                    <path d="M0 160 C60 148 75 120 125 127 S190 92 240 105 S315 48 360 70 S440 28 500 35" />
-                    <path d="M0 175 C80 165 100 150 155 155 S230 130 285 138 S365 100 410 112 S460 80 500 92" />
-                  </svg>
-                </div>
-              </section>
-              <aside className="panel">
-                <div className="panel-head">
-                  <h2>Event moderation</h2>
-                  <span className="status">18 pending</span>
-                </div>
-                {events.slice(0, 3).map((e) => (
-                  <div className="moderation" key={e.id}>
-                    <img src={e.image} alt="" />
-                    <div>
-                      <strong>{e.title}</strong>
-                      <small>Submitted by verified club</small>
-                    </div>
-                    <Button variant="secondary">Review</Button>
-                  </div>
-                ))}
-              </aside>
-            </div>
-          </>
-        )}
-        {tab === "users" && (
-          <section className="panel" id="manage-users">
-            <div className="panel-head">
-              <h2>Manage users & club administrators</h2>
-              <div className="search-mini">
-                <Icon name="search" />
-                <input placeholder="Search people" />
-              </div>
-            </div>
-            <div className="data-table users-table">
-              <div className="table-head">
-                <span>User</span>
-                <span>Role</span>
-                <span>University</span>
-                <span>Status</span>
-                <span>Joined</span>
-              </div>
-              {[
-                "Nethmi Silva",
-                "UoC Innovation Club",
-                "Akash Fernando",
-                "Kelaniya Arts Circle",
-                "Tharushi Perera",
-              ].map((n, i) => (
-                <div className="table-row" key={n}>
-                  <span>
-                    <span className="avatar">
-                      {n
-                        .split(" ")
-                        .map((x) => x[0])
-                        .join("")
-                        .slice(0, 2)}
-                    </span>
-                    <b>{n}</b>
-                  </span>
-                  <span>{i % 2 ? "Club administrator" : "Student"}</span>
-                  <span>
-                    {
-                      [
-                        "Colombo",
-                        "Colombo",
-                        "Moratuwa",
-                        "Kelaniya",
-                        "Peradeniya",
-                      ][i]
-                    }
-                  </span>
-                  <span className="status success">Active</span>
-                  <Button variant="ghost">Manage</Button>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-        {tab === "reports" && (
-          <>
-            <div className="stats">
-              <Stat
-                icon="chart"
-                label="Registration rate"
-                value="74.8%"
-                note="+5.3% from last term"
-              />
-              <Stat
-                icon="ticket"
-                label="Average ticket"
-                value="LKR 1,240"
-                note="+8% this quarter"
-              />
-              <Stat
-                icon="users"
-                label="Active clubs"
-                value="56"
-                note="Across 14 universities"
-              />
-            </div>
-            <section className="panel analytics-report" id="reports">
-              <div>
-                <span className="eyebrow">Event category performance</span>
-                <h2>Registrations by category</h2>
-                <p>Download and share full platform reports.</p>
-                <Button variant="secondary">Export report</Button>
-              </div>
-              <div className="horizontal-bars">
-                {categories.map(([c], i) => (
-                  <div key={c}>
-                    <span>{c}</span>
-                    <i>
-                      <b style={{ width: `${[88, 64, 71, 93, 57, 76][i]}%` }} />
-                    </i>
-                    <strong>{[1240, 890, 1020, 1480, 760, 1110][i]}</strong>
-                  </div>
-                ))}
-              </div>
-            </section>
-          </>
-        )}
-      </div>
-    </DashboardLayout>
-  )
+// Where the current URL should send this visitor instead, or null if it can be shown.
+function redirectFor(base: string, sub: string, session: Session | null): { to: string; message?: string; kind?: "info" | "error" } | null {
+  if (ALIASES[base]) return { to: ALIASES[base] }
+  if (!isDashboard(base)) return null
+  if (!session) return { to: "login", message: "Please log in to open your dashboard.", kind: "info" }
+  const own = HOME_FOR_ROLE[session.user.role]
+  if (DASHBOARDS[base] !== session.user.role)
+    return { to: own, message: `That page is for ${ROLE_LABEL[DASHBOARDS[base]]}s. We've taken you to your own dashboard.`, kind: "error" }
+  if (!NAV[base].some((n) => n.sub === sub)) return { to: base } // unknown sub-view
+  return null
 }
 
 export default function App() {
-  const getRoute = (): Route => {
-    const value = window.location.hash.replace("#/", "").split("?")[0] as Route
-    return [
-      "home",
-      "explore",
-      "categories",
-      "about",
-      "event",
-      "booking",
-      "login",
-      "signup",
-      "student",
-      "ticket",
-      "club",
-      "editor",
-      "super",
-      "profile",
-    ].includes(value)
-      ? value
-      : "home"
-  }
-  const [route, setRoute] = useState<Route>(getRoute)
+  const [location, setLocation] = useState(readHash)
   useEffect(() => {
     const onHash = () => {
-      setRoute(getRoute())
+      setLocation(readHash())
       window.scrollTo(0, 0)
     }
     window.addEventListener("hashchange", onHash)
@@ -1745,33 +1037,46 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const pages: Record<Route, ReactNode> = {
-    home: <Home navigate={navigate} />,
-    explore: <Explore navigate={navigate} />,
-    categories: <Categories navigate={navigate} />,
-    about: <About navigate={navigate} />,
-    event: <EventDetails navigate={navigate} />,
-    booking: <Booking navigate={navigate} />,
-    login: (
-      <Page route="login" navigate={navigate}>
-        <Login navigate={navigate} onLogin={handleLogin} />
-      </Page>
-    ),
-    signup: (
-      <Page route="signup" navigate={navigate}>
-        <Register navigate={navigate} />
-      </Page>
-    ),
-    student: <StudentDashboard navigate={navigate} />,
-    ticket: <TicketPage navigate={navigate} />,
-    club: <ClubDashboard navigate={navigate} />,
-    editor: <EventEditor navigate={navigate} />,
-    super: <SuperDashboard navigate={navigate} />,
-    profile: <Profile navigate={navigate} />,
+  // Role guard (client side). replace() keeps the blocked URL out of history, so Back never loops.
+  const { base, sub } = location
+  const redirect = redirectFor(base, sub, session)
+  useEffect(() => {
+    if (!redirect) return
+    if (redirect.message) toast(redirect.message, redirect.kind)
+    window.location.replace(`#/${redirect.to}`)
+  }, [redirect?.to, redirect?.message])
+
+  let page: ReactNode = null
+  if (redirect) page = null
+  else if (base === "student") page = <StudentDashboard sub={sub} navigate={navigate} />
+  else if (base === "club") page = <ClubDashboard sub={sub} navigate={navigate} />
+  else if (base === "super") page = <AdminDashboard sub={sub} navigate={navigate} />
+  else {
+    const route: Route = (PUBLIC_ROUTES as readonly string[]).includes(base) ? (base as Route) : "home"
+    const pages: Record<(typeof PUBLIC_ROUTES)[number], ReactNode> = {
+      home: <Home navigate={navigate} />,
+      explore: <Explore navigate={navigate} />,
+      categories: <Categories navigate={navigate} />,
+      about: <About navigate={navigate} />,
+      event: <EventDetails navigate={navigate} />,
+      booking: <Booking navigate={navigate} />,
+      login: (
+        <Page route="login" navigate={navigate}>
+          <Login navigate={navigate} onLogin={handleLogin} />
+        </Page>
+      ),
+      signup: (
+        <Page route="signup" navigate={navigate}>
+          <Register navigate={navigate} />
+        </Page>
+      ),
+    }
+    page = pages[route as (typeof PUBLIC_ROUTES)[number]]
   }
+
   return (
     <AuthContext.Provider value={{ session, logout }}>
-      {pages[route]}
+      {page}
       <Toaster />
     </AuthContext.Provider>
   )

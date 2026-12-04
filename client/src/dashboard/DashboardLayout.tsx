@@ -575,6 +575,13 @@ export default function DashboardLayout({
     return () => mq.removeEventListener("change", onChange)
   }, [])
 
+  useEffect(() => {
+    const original = document.title
+    return () => {
+      document.title = original
+    }
+  }, [])
+
   // On a sub-view change, move focus to the new page title (announces the page to screen readers).
   useEffect(() => {
     document.title = `${pageTitle} · UniEvent Hub`

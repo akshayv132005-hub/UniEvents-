@@ -1,17 +1,10 @@
-import { ReactNode, createContext, useContext, useEffect, useMemo, useState } from "react"
+import { ReactNode, useContext, useEffect, useMemo, useState } from "react"
 import Login from "./Login"
 import Register from "./Register"
 import { HOME_FOR_ROLE, Session, api, clearSession, loadSession, saveSession } from "./api"
-
-// Minimal logged-in state shared with the header and dashboards.
-const AuthContext = createContext<{ session: Session | null; logout: () => void }>({
-  session: null,
-  logout: () => {},
-})
+import { AuthContext, Button, Field, Icon, IconName, Logo, Navigate, QRCode, Stat, Toaster } from "./ui"
 
 type Route = "home" | "explore" | "categories" | "about" | "event" | "booking" | "login" | "signup" | "student" | "ticket" | "club" | "editor" | "super" | "profile"
-
-type IconName = "calendar" | "pin" | "clock" | "search" | "bell" | "user" | "ticket" | "chart" | "plus" | "users" | "check" | "arrow" | "eye" | "menu" | "home" | "edit" | "logout"
 
 const photos = {
   students:
@@ -131,159 +124,12 @@ const categories = [
   ],
 ]
 
-function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
-  const paths: Record<IconName, ReactNode> = {
-    calendar: (
-      <>
-        <rect x="3" y="5" width="18" height="16" rx="2" />
-        <path d="M16 3v4M8 3v4M3 10h18" />
-      </>
-    ),
-    pin: (
-      <>
-        <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
-        <circle cx="12" cy="10" r="2.5" />
-      </>
-    ),
-    clock: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
-      </>
-    ),
-    search: (
-      <>
-        <circle cx="11" cy="11" r="7" />
-        <path d="m20 20-4-4" />
-      </>
-    ),
-    bell: (
-      <>
-        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
-      </>
-    ),
-    user: (
-      <>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
-      </>
-    ),
-    ticket: (
-      <>
-        <path d="M4 7a2 2 0 0 0 2-2h12a2 2 0 0 0 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 0-2 2H6a2 2 0 0 0-2-2v-3a2 2 0 0 0 0-4Z" />
-        <path d="M12 7v2M12 11v2M12 15v2" />
-      </>
-    ),
-    chart: (
-      <>
-        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-      </>
-    ),
-    plus: <path d="M12 5v14M5 12h14" />,
-    users: (
-      <>
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />
-      </>
-    ),
-    check: <path d="m5 12 4 4L19 6" />,
-    arrow: (
-      <>
-        <path d="m15 18-6-6 6-6" />
-      </>
-    ),
-    eye: (
-      <>
-        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
-        <circle cx="12" cy="12" r="2.5" />
-      </>
-    ),
-    menu: <path d="M4 7h16M4 12h16M4 17h16" />,
-    home: (
-      <>
-        <path d="m3 11 9-8 9 8" />
-        <path d="M5 10v11h14V10M9 21v-7h6v7" />
-      </>
-    ),
-    edit: (
-      <>
-        <path d="M12 20h9" />
-        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
-      </>
-    ),
-    logout: (
-      <>
-        <path d="M10 17l5-5-5-5M15 12H3M21 3v18" />
-      </>
-    ),
-  }
-  return (
-    <svg
-      className="icon"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {paths[name]}
-    </svg>
-  )
-}
-
-function Button({
-  children,
-  onClick,
-  variant = "primary",
-  type = "button",
-  icon,
-  full,
-}: {
-  children: ReactNode
-  onClick?: () => void
-  variant?: "primary" | "secondary" | "ghost" | "danger"
-  type?: "button" | "submit"
-  icon?: IconName
-  full?: boolean
-}) {
-  return (
-    <button
-      type={type}
-      onClick={onClick}
-      className={`btn btn-${variant}${full ? " btn-full" : ""}`}
-    >
-      {icon && <Icon name={icon} size={16} />}
-      {children}
-    </button>
-  )
-}
-
-function Logo({ navigate }: { navigate: (route: Route) => void }) {
-  return (
-    <button
-      className="logo"
-      onClick={() => navigate("home")}
-      aria-label="UniEvent Hub home"
-    >
-      <span>
-        <Icon name="calendar" size={17} />
-      </span>{" "}
-      UniEvent Hub
-    </button>
-  )
-}
-
 function Header({
   route,
   navigate,
 }: {
   route: Route
-  navigate: (route: Route) => void
+  navigate: Navigate
 }) {
   const [open, setOpen] = useState(false)
   const { session, logout } = useContext(AuthContext)
@@ -353,7 +199,7 @@ function Header({
   )
 }
 
-function Footer({ navigate }: { navigate: (route: Route) => void }) {
+function Footer({ navigate }: { navigate: Navigate }) {
   return (
     <footer className="footer">
       <div className="footer-shell">
@@ -384,7 +230,7 @@ function Page({
   bare = false,
 }: {
   route: Route
-  navigate: (route: Route) => void
+  navigate: Navigate
   children: ReactNode
   bare?: boolean
 }) {
@@ -422,7 +268,7 @@ function EventCard({
   navigate,
 }: {
   event: typeof events[number]
-  navigate: (route: Route) => void
+  navigate: Navigate
 }) {
   return (
     <article className="event-card">
@@ -460,7 +306,7 @@ function EventCard({
   )
 }
 
-function Home({ navigate }: { navigate: (route: Route) => void }) {
+function Home({ navigate }: { navigate: Navigate }) {
   return (
     <Page route="home" navigate={navigate}>
       <section className="hero">
@@ -607,7 +453,7 @@ function Home({ navigate }: { navigate: (route: Route) => void }) {
   )
 }
 
-function Explore({ navigate }: { navigate: (route: Route) => void }) {
+function Explore({ navigate }: { navigate: Navigate }) {
   const initialCategory = sessionStorage.getItem("category") || "All categories"
   const [category, setCategory] = useState(initialCategory)
   const [query, setQuery] = useState("")
@@ -727,7 +573,7 @@ function Explore({ navigate }: { navigate: (route: Route) => void }) {
   )
 }
 
-function Categories({ navigate }: { navigate: (route: Route) => void }) {
+function Categories({ navigate }: { navigate: Navigate }) {
   return (
     <Page route="categories" navigate={navigate}>
       <section className="page-hero">
@@ -767,7 +613,7 @@ function Categories({ navigate }: { navigate: (route: Route) => void }) {
   )
 }
 
-function About({ navigate }: { navigate: (route: Route) => void }) {
+function About({ navigate }: { navigate: Navigate }) {
   return (
     <Page route="about" navigate={navigate}>
       <section className="page-hero">
@@ -858,29 +704,7 @@ function About({ navigate }: { navigate: (route: Route) => void }) {
   )
 }
 
-function Field({
-  label,
-  placeholder,
-  type = "text",
-  hint,
-  required,
-}: {
-  label: string
-  placeholder?: string
-  type?: string
-  hint?: string
-  required?: boolean
-}) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <input type={type} placeholder={placeholder} required={required} />
-      {hint && <small>{hint}</small>}
-    </label>
-  )
-}
-
-function EventDetails({ navigate }: { navigate: (route: Route) => void }) {
+function EventDetails({ navigate }: { navigate: Navigate }) {
   const event = events[0]
   return (
     <Page route="event" navigate={navigate}>
@@ -992,21 +816,7 @@ function EventDetails({ navigate }: { navigate: (route: Route) => void }) {
   )
 }
 
-function QRCode() {
-  const cells =
-    "111111101010111111110100001011100100000110111010111010111011101101110101010111011011101011101011101110110000101010101000011111111010101111111000000001110000000001101010110110101101011101101011001010011100110111100101001101100110001010111010101110101111001101010001010011111111101010111010110100001011110101110110111010110010101011101101110101101001011101011011101111101110111011000010001000101000111111111010101010101".split(
-      "",
-    )
-  return (
-    <div className="qr" aria-label="Demo QR ticket code">
-      {cells.map((c, i) => (
-        <i key={i} className={c === "1" ? "on" : ""} />
-      ))}
-    </div>
-  )
-}
-
-function Booking({ navigate }: { navigate: (route: Route) => void }) {
+function Booking({ navigate }: { navigate: Navigate }) {
   const [qty, setQty] = useState(1)
   const [pay, setPay] = useState("now")
   const [confirmed, setConfirmed] = useState(false)
@@ -1166,7 +976,7 @@ function DashboardLayout({
 }: {
   kind: "student" | "club" | "super"
   route: Route
-  navigate: (route: Route) => void
+  navigate: Navigate
   children: ReactNode
 }) {
   const { logout } = useContext(AuthContext)
@@ -1249,32 +1059,7 @@ function DashboardLayout({
   )
 }
 
-function Stat({
-  icon,
-  label,
-  value,
-  note,
-}: {
-  icon: IconName
-  label: string
-  value: string
-  note: string
-}) {
-  return (
-    <article className="stat">
-      <span>
-        <Icon name={icon} />
-      </span>
-      <div>
-        <small>{label}</small>
-        <strong>{value}</strong>
-        <p>{note}</p>
-      </div>
-    </article>
-  )
-}
-
-function StudentDashboard({ navigate }: { navigate: (route: Route) => void }) {
+function StudentDashboard({ navigate }: { navigate: Navigate }) {
   return (
     <DashboardLayout kind="student" route="student" navigate={navigate}>
       <div className="dash-content">
@@ -1356,7 +1141,7 @@ function StudentDashboard({ navigate }: { navigate: (route: Route) => void }) {
   )
 }
 
-function TicketPage({ navigate }: { navigate: (route: Route) => void }) {
+function TicketPage({ navigate }: { navigate: Navigate }) {
   return (
     <DashboardLayout kind="student" route="ticket" navigate={navigate}>
       <div className="dash-content">
@@ -1439,7 +1224,7 @@ function TicketPage({ navigate }: { navigate: (route: Route) => void }) {
   )
 }
 
-function Profile({ navigate }: { navigate: (route: Route) => void }) {
+function Profile({ navigate }: { navigate: Navigate }) {
   const [saved, setSaved] = useState(false)
   return (
     <DashboardLayout kind="student" route="profile" navigate={navigate}>
@@ -1518,7 +1303,7 @@ function Profile({ navigate }: { navigate: (route: Route) => void }) {
   )
 }
 
-function ClubDashboard({ navigate }: { navigate: (route: Route) => void }) {
+function ClubDashboard({ navigate }: { navigate: Navigate }) {
   return (
     <DashboardLayout kind="club" route="club" navigate={navigate}>
       <div className="dash-content">
@@ -1661,7 +1446,7 @@ function ClubDashboard({ navigate }: { navigate: (route: Route) => void }) {
   )
 }
 
-function EventEditor({ navigate }: { navigate: (route: Route) => void }) {
+function EventEditor({ navigate }: { navigate: Navigate }) {
   const [published, setPublished] = useState(false)
   return (
     <DashboardLayout kind="club" route="editor" navigate={navigate}>
@@ -1759,7 +1544,7 @@ function EventEditor({ navigate }: { navigate: (route: Route) => void }) {
   )
 }
 
-function SuperDashboard({ navigate }: { navigate: (route: Route) => void }) {
+function SuperDashboard({ navigate }: { navigate: Navigate }) {
   const [tab, setTab] = useState<"overview" | "users" | "reports">("overview")
   return (
     <DashboardLayout kind="super" route="super" navigate={navigate}>
@@ -1992,7 +1777,7 @@ export default function App() {
     window.addEventListener("hashchange", onHash)
     return () => window.removeEventListener("hashchange", onHash)
   }, [])
-  const navigate = (next: Route) => {
+  const navigate = (next: string) => {
     if (window.location.hash === `#/${next}`) window.scrollTo(0, 0)
     else window.location.hash = `/${next}`
   }
@@ -2044,5 +1829,10 @@ export default function App() {
     super: <SuperDashboard navigate={navigate} />,
     profile: <Profile navigate={navigate} />,
   }
-  return <AuthContext.Provider value={{ session, logout }}>{pages[route]}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider value={{ session, logout }}>
+      {pages[route]}
+      <Toaster />
+    </AuthContext.Provider>
+  )
 }

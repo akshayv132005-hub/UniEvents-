@@ -4,8 +4,8 @@ import { ArcElement, BarElement, CategoryScale, Chart as ChartJS, Filler, Legend
 import { Bar, Doughnut, Line } from "react-chartjs-2"
 import { Button, Field, Icon, Navigate, Stat, StatusBadge, toast, useAuth } from "../ui"
 import ComingSoon from "./ComingSoon"
-import DashboardLayout, { ConfirmDialog, ErrorState, LoadingView, formatDate, formatDuration, formatLKR, useMockLoad, useNow } from "./DashboardLayout"
-import { CLUB, CLUB_ATTENDANCE, CLUB_EVENTS, CLUB_NOTIFICATIONS, CLUB_RECEIPTS, CLUB_REGISTRATIONS_WEEKLY, Notification, PaymentReceipt } from "./mockData"
+import DashboardLayout, { ConfirmDialog, EmptyState, ErrorState, LoadingView, Modal, formatDate, formatDateTime, formatDuration, formatLKR, useMockLoad, useNow } from "./DashboardLayout"
+import { BANK_DETAILS, CLUB, CLUB_ATTENDANCE, CLUB_EVENTS, CLUB_NOTIFICATIONS, CLUB_RECEIPTS, CLUB_REGISTRATIONS_WEEKLY, Notification, PaymentReceipt } from "./mockData"
 
 // ---------- Chart.js setup (shared with the Super Admin dashboard) ----------
 
@@ -303,6 +303,181 @@ function Overview({ receipts, actions, navigate }: { receipts: PaymentReceipt[];
   )
 }
 
+// ---------- Payment verification ----------
+
+// A sample bank slip drawn from the receipt data (real uploads arrive with the API).
+function ReceiptSlip({ r, large }: { r: PaymentReceipt; large?: boolean }) {
+  return (
+    <div className={`slip${large ? " slip-large" : ""}`} aria-hidden={!large}>
+      <div className="slip-head">
+        <strong>{r.bankName}</strong>
+        <span>{r.fileType === "pdf" ? "PDF" : "Photo"}</span>
+      </div>
+      <p className="slip-title">Fund transfer receipt</p>
+      <dl>
+        <div>
+          <dt>Amount</dt>
+          <dd>{formatLKR(r.amount)}</dd>
+        </div>
+        <div>
+          <dt>Reference</dt>
+          <dd>{r.referenceNo}</dd>
+        </div>
+        <div>
+          <dt>To account</dt>
+          <dd>{BANK_DETAILS.accountNumber}</dd>
+        </div>
+        <div>
+          <dt>Remarks</dt>
+          <dd>{r.bookingRef}</dd>
+        </div>
+        <div>
+          <dt>Paid by</dt>
+          <dd>{r.studentName}</dd>
+        </div>
+        <div>
+          <dt>Date</dt>
+          <dd>{formatDate(r.submittedAt)}</dd>
+        </div>
+      </dl>
+    </div>
+  )
+}
+
+type ReceiptTab = PaymentReceipt["status"]
+
+function Payments({ receipts, actions }: { receipts: PaymentReceipt[]; actions: ReceiptActions }) {
+  const now = useNow(30_000)
+  const { state, retry } = useMockLoad("club-payments")
+  const [tab, setTab] = useState<ReceiptTab>("pending")
+  const [enlarged, setEnlarged] = useState<PaymentReceipt | null>(null)
+  if (state === "loading") return <LoadingView label="Loading receipts" />
+  if (state === "error") return <ErrorState onRetry={retry} />
+
+  const tabs: { id: ReceiptTab; label: string }[] = [
+    { id: "pending", label: "Pending" },
+    { id: "approved", label: "Approved" },
+    { id: "rejected", label: "Rejected" },
+  ]
+  const list = receipts.filter((r) => r.status === tab).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+  const empty = {
+    pending: { title: "All caught up", text: "There are no receipts waiting for you. New Pay Later uploads will appear here." },
+    approved: { title: "No approved receipts yet", text: "Receipts you approve move here, and the student's booking turns green." },
+    rejected: { title: "No rejected receipts", text: "Receipts you reject, with your reason, are listed here." },
+  }[tab]
+
+  return (
+    <div className="view">
+      <p className="view-intro">
+        Check each bank slip against the amount and the booking reference. A submitted receipt never expires, so take the time you need.
+      </p>
+      <div className="toolbar">
+        <div className="tabs" role="group" aria-label="Filter receipts by status">
+          {tabs.map((t) => (
+            <button key={t.id} className={tab === t.id ? "active" : ""} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
+              {t.label} <span className="tab-count">{receipts.filter((r) => r.status === t.id).length}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {list.length === 0 ? (
+        <section className="panel">
+          <EmptyState
+            icon="receipt"
+            title={empty.title}
+            text={empty.text}
+            action={tab !== "pending" ? { label: "Show pending receipts", onClick: () => setTab("pending") } : undefined}
+          />
+        </section>
+      ) : (
+        <ul className="receipt-list">
+          {list.map((r) => {
+            const e = clubEvent(r.eventId)
+            return (
+              <li key={r._id} className="receipt-card">
+                <button className="slip-thumb" onClick={() => setEnlarged(r)} aria-label={`Enlarge receipt from ${r.studentName}`}>
+                  <ReceiptSlip r={r} />
+                  <span className="slip-zoom">
+                    <Icon name="eye" size={15} /> Enlarge
+                  </span>
+                </button>
+                <div className="receipt-info">
+                  <div className="receipt-top">
+                    <h3>{r.studentName}</h3>
+                    {r.status === "pending" && <StatusBadge tone="yellow">Awaiting verification</StatusBadge>}
+                    {r.status === "approved" && <StatusBadge tone="green">Approved</StatusBadge>}
+                    {r.status === "rejected" && <StatusBadge tone="red">Rejected</StatusBadge>}
+                  </div>
+                  <dl className="receipt-meta">
+                    <div>
+                      <dt>Event</dt>
+                      <dd>{e.title}</dd>
+                    </div>
+                    <div>
+                      <dt>Amount due</dt>
+                      <dd>{formatLKR(e.price)}</dd>
+                    </div>
+                    <div>
+                      <dt>Booking</dt>
+                      <dd>{r.bookingRef}</dd>
+                    </div>
+                    <div>
+                      <dt>Student</dt>
+                      <dd>
+                        {r.studentEmail} · {r.universityName}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Uploaded</dt>
+                      <dd>
+                        {formatDateTime(r.submittedAt)} ({r.fileName})
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{r.status === "pending" ? "Time left" : "Reviewed"}</dt>
+                      <dd>{r.status === "pending" ? deadlineText(r, now) : r.reviewedAt ? formatDateTime(r.reviewedAt) : "-"}</dd>
+                    </div>
+                  </dl>
+                  {r.amount !== e.price && (
+                    <p className="info-line reason">
+                      <Icon name="alert" size={16} /> The slip shows {formatLKR(r.amount)} but the ticket is {formatLKR(e.price)}.
+                    </p>
+                  )}
+                  {r.status === "rejected" && r.rejectionReason && (
+                    <p className="info-line reason">
+                      <Icon name="info" size={16} /> Reason: {r.rejectionReason}
+                    </p>
+                  )}
+                  {r.status === "pending" && (
+                    <div className="booking-actions">
+                      <Button icon="check" onClick={() => actions.approve(r)} ariaLabel={`Approve payment from ${r.studentName}`}>
+                        Approve
+                      </Button>
+                      <Button variant="danger" icon="x" onClick={() => actions.reject(r)} ariaLabel={`Reject payment from ${r.studentName}`}>
+                        Reject
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {enlarged && (
+        <Modal title={`Receipt from ${enlarged.studentName}`} onClose={() => setEnlarged(null)} wide>
+          <ReceiptSlip r={enlarged} large />
+          <p className="muted-note">
+            <Icon name="info" size={14} /> Sample receipt drawn from mock data. Uploaded files are shown here once the API is connected.
+          </p>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
 // Figma event editor, kept working inside the new layout (UI only, nothing is saved).
 function EventEditor({ navigate }: { navigate: Navigate }) {
   const [published, setPublished] = useState(false)
@@ -419,6 +594,7 @@ export default function ClubDashboard({ sub, navigate }: { sub: string; navigate
 
   let view: ReactNode
   if (sub === "") view = <Overview receipts={receipts} actions={actions} navigate={navigate} />
+  else if (sub === "payments") view = <Payments receipts={receipts} actions={actions} />
   else if (sub === "create") view = <EventEditor navigate={navigate} />
   else view = <ComingSoon kind="club" sub={sub} navigate={navigate} />
 

@@ -791,7 +791,7 @@ body.no-scroll { overflow: hidden; }
 /* Data tables (stack into cards on small screens) */
 .dtable { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
 .dtable th { text-align: left; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #56637a; background: var(--pale); padding: 10px 12px; }
-.dtable td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.dtable td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
 .dtable tr:last-child td { border-bottom: 0; }
 .dtable td strong { display: block; }
 .dtable td small { display: block; color: var(--muted); font-size: 13px; }
@@ -868,6 +868,19 @@ body.no-scroll { overflow: hidden; }
 .activity-list strong { color: var(--ink); }
 .activity-list small { display: block; color: #6b778c; font-size: 12px; margin-top: 2px; }
 
+/* Super Admin: Organizer approvals drawer */
+.request-head { display: flex; align-items: center; gap: 14px; }
+.request-head h3 { margin: 0; font-size: 19px; }
+.request-head p { margin: 2px 0 0; color: var(--muted); }
+.result-line { margin: 0; display: flex; align-items: flex-start; gap: 8px; border-radius: 10px; padding: 12px; font-weight: 600; font-size: 14px; }
+.result-line .icon { flex: none; margin-top: 1px; }
+.result-line.ok { background: #e6f6ef; color: #106a48; }
+.result-line.no { background: #fdecee; color: #8c2a36; }
+.result-line.wait { background: #fff6dc; color: #6a4a00; }
+.detail-list { margin: 0; display: grid; gap: 12px; }
+.detail-list dt { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.detail-list dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+
 /* Coming in the next phase */
 .coming-soon { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 56px 24px; max-width: 640px; margin: 24px auto; }
 .coming-icon { width: 72px; height: 72px; border-radius: 18px; background: var(--accent-gradient); color: white; display: grid; place-items: center; margin-bottom: 6px; }
@@ -891,6 +904,14 @@ body.no-scroll { overflow: hidden; }
   .receipt-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard .stats-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .chart-grid, .dashboard .dash-grid.wide-side { grid-template-columns: 1fr; }
+  .dtable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .dtable, .dtable tbody, .dtable tr, .dtable td { display: block; width: 100%; }
+  .dtable tr { border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; margin-bottom: 10px; }
+  .dtable td { border: 0; padding: 6px 0; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; }
+  .dtable td::before { content: attr(data-label); font-size: 12px; font-weight: 700; color: #56637a; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+  .dtable td.row-actions { display: flex; gap: 8px; text-align: left; white-space: normal; padding-top: 10px; }
+  .dtable td.row-actions::before { content: none; }
+  .dtable .row-actions .btn { flex: 1; margin: 0; }
   .rec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -911,14 +932,6 @@ body.no-scroll { overflow: hidden; }
   .event-list li { grid-template-columns: 1fr; gap: 8px; }
   .receipt-card { grid-template-columns: 1fr; }
   .receipt-meta { grid-template-columns: 1fr; }
-  .dtable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .dtable, .dtable tbody, .dtable tr, .dtable td { display: block; width: 100%; }
-  .dtable tr { border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; margin-bottom: 10px; }
-  .dtable td { border: 0; padding: 6px 0; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; }
-  .dtable td::before { content: attr(data-label); font-size: 12px; font-weight: 700; color: #56637a; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
-  .dtable td.row-actions { display: flex; gap: 8px; text-align: left; white-space: normal; padding-top: 10px; }
-  .dtable td.row-actions::before { content: none; }
-  .dtable .row-actions .btn { flex: 1; margin: 0; }
   .ticket-card { grid-template-columns: 1fr; }
   .ticket-stub { border-left: 0; border-top: 2px dashed rgba(255,255,255,.35); }
   .search-field { max-width: none; flex-basis: 100%; }

@@ -4,7 +4,7 @@ import { Bar, Line } from "react-chartjs-2"
 import { Button, Icon, Navigate, Stat, StatusBadge, Tone, toast, useAuth } from "../ui"
 import { CHART_COLORS, chartOptions } from "./ClubDashboard"
 import ComingSoon from "./ComingSoon"
-import DashboardLayout, { ConfirmDialog, ErrorState, LoadingView, formatDate, formatDateTime, formatLKR, useMockLoad } from "./DashboardLayout"
+import DashboardLayout, { ConfirmDialog, EmptyState, ErrorState, LoadingView, Modal, formatDate, formatDateTime, formatLKR, useMockLoad } from "./DashboardLayout"
 import {
   ADMIN_NOTIFICATIONS,
   Notification,
@@ -277,6 +277,176 @@ function Overview({
   )
 }
 
+// ---------- Organizer approvals ----------
+
+type RequestTab = "all" | OrganizerRequest["approvalStatus"]
+
+function Approvals({ requests, actions }: { requests: OrganizerRequest[]; actions: RequestActions }) {
+  const { state, retry } = useMockLoad("admin-approvals")
+  const [tab, setTab] = useState<RequestTab>("pending")
+  const [openId, setOpenId] = useState<string | null>(null)
+  if (state === "loading") return <LoadingView label="Loading organizer requests" />
+  if (state === "error") return <ErrorState onRetry={retry} />
+
+  const tabs: { id: RequestTab; label: string }[] = [
+    { id: "pending", label: "Pending" },
+    { id: "approved", label: "Approved" },
+    { id: "rejected", label: "Rejected" },
+    { id: "all", label: "All" },
+  ]
+  const count = (t: RequestTab) => requests.filter((r) => t === "all" || r.approvalStatus === t).length
+  const list = requests.filter((r) => tab === "all" || r.approvalStatus === tab)
+  const open = requests.find((r) => r._id === openId) ?? null
+
+  return (
+    <div className="view">
+      <p className="view-intro">Club Admins can't log in until you approve them. Check the university email and the club before approving.</p>
+      <div className="toolbar">
+        <div className="tabs" role="group" aria-label="Filter requests by status">
+          {tabs.map((t) => (
+            <button key={t.id} className={tab === t.id ? "active" : ""} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
+              {t.label} <span className="tab-count">{count(t.id)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <section className="panel">
+        {list.length === 0 ? (
+          <EmptyState
+            icon="shield"
+            title={tab === "pending" ? "No organizers waiting" : "Nothing in this list"}
+            text={tab === "pending" ? "New Club Admin sign-ups will appear here for approval." : "Requests move here after you approve or reject them."}
+            action={{ label: "Show all requests", onClick: () => setTab("all") }}
+          />
+        ) : (
+          <table className="dtable">
+            <thead>
+              <tr>
+                <th scope="col">Name and contact</th>
+                <th scope="col">University</th>
+                <th scope="col">Club or society</th>
+                <th scope="col">Submitted</th>
+                <th scope="col">Status</th>
+                <th scope="col">
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((r) => (
+                <tr key={r._id}>
+                  <td data-label="Name">
+                    <strong>{r.name}</strong>
+                    <small>{r.email}</small>
+                    <small>{r.phone}</small>
+                  </td>
+                  <td data-label="University">{r.universityName}</td>
+                  <td data-label="Club">
+                    {r.clubName}
+                    <small>{r.position}</small>
+                  </td>
+                  <td data-label="Submitted">{formatDate(r.submittedAt)}</td>
+                  <td data-label="Status">
+                    <StatusBadge tone={REQUEST_TONE[r.approvalStatus].tone}>{REQUEST_TONE[r.approvalStatus].label}</StatusBadge>
+                  </td>
+                  <td className="row-actions">
+                    <Button variant="secondary" icon="eye" onClick={() => setOpenId(r._id)} ariaLabel={`View request from ${r.name}`}>
+                      View
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      {open && (
+        <Modal
+          variant="drawer"
+          title="Organizer request"
+          onClose={() => setOpenId(null)}
+          footer={
+            open.approvalStatus === "pending" ? (
+              <>
+                <Button variant="danger" icon="x" onClick={() => actions.reject(open)}>
+                  Reject
+                </Button>
+                <Button icon="check" onClick={() => actions.approve(open)}>
+                  Approve
+                </Button>
+              </>
+            ) : (
+              <Button variant="secondary" onClick={() => setOpenId(null)}>
+                Close
+              </Button>
+            )
+          }
+        >
+          <div className="request-head">
+            <span className="avatar large">{open.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}</span>
+            <div>
+              <h3>{open.name}</h3>
+              <p>
+                {open.position}, {open.clubName}
+              </p>
+            </div>
+          </div>
+          {/* The decision shows inline as soon as it is made. */}
+          <div aria-live="polite">
+            {open.approvalStatus === "approved" && (
+              <p className="result-line ok">
+                <Icon name="check" size={18} /> Approved. {open.name.split(" ")[0]} can now log in as a Club Admin.
+              </p>
+            )}
+            {open.approvalStatus === "rejected" && (
+              <p className="result-line no">
+                <Icon name="x" size={18} /> Rejected{open.rejectionReason ? `: ${open.rejectionReason}` : "."}
+              </p>
+            )}
+            {open.approvalStatus === "pending" && (
+              <p className="result-line wait">
+                <Icon name="clock" size={18} /> Waiting for your decision.
+              </p>
+            )}
+          </div>
+          <dl className="detail-list">
+            <div>
+              <dt>University</dt>
+              <dd>{open.universityName}</dd>
+            </div>
+            <div>
+              <dt>Club or society</dt>
+              <dd>{open.clubName}</dd>
+            </div>
+            <div>
+              <dt>Email</dt>
+              <dd>{open.email}</dd>
+            </div>
+            <div>
+              <dt>Phone</dt>
+              <dd>{open.phone}</dd>
+            </div>
+            <div>
+              <dt>Submitted</dt>
+              <dd>{formatDateTime(open.submittedAt)}</dd>
+            </div>
+            <div>
+              <dt>About the club</dt>
+              <dd>{open.note}</dd>
+            </div>
+          </dl>
+          {!open.email.endsWith(".lk") && (
+            <p className="info-line reason">
+              <Icon name="alert" size={16} /> This is not a university email address.
+            </p>
+          )}
+        </Modal>
+      )}
+    </div>
+  )
+}
+
 // ---------- the dashboard ----------
 
 export default function AdminDashboard({ sub, navigate }: { sub: string; navigate: Navigate }) {
@@ -303,6 +473,7 @@ export default function AdminDashboard({ sub, navigate }: { sub: string; navigat
 
   let view: ReactNode
   if (sub === "") view = <Overview requests={requests} actions={actions} payouts={payouts} onMarkPaid={markPaid} navigate={navigate} />
+  else if (sub === "approvals") view = <Approvals requests={requests} actions={actions} />
   else view = <ComingSoon kind="super" sub={sub} navigate={navigate} />
 
   const pendingCount = requests.filter((r) => r.approvalStatus === "pending").length

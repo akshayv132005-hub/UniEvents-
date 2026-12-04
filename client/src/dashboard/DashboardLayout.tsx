@@ -129,7 +129,10 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean
         if (list.length === 0) return e.preventDefault()
         const first = list[0]
         const last = list[list.length - 1]
-        if (e.shiftKey && (document.activeElement === first || !el.contains(document.activeElement))) {
+        if (!el.contains(document.activeElement)) {
+          e.preventDefault()
+          ;(e.shiftKey ? last : first).focus()
+        } else if (e.shiftKey && document.activeElement === first) {
           e.preventDefault()
           last.focus()
         } else if (!e.shiftKey && document.activeElement === last) {
@@ -146,7 +149,10 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean
       if (trapStack.length === 0) document.body.classList.remove("no-scroll")
       // Return focus to the trigger; if it is gone (e.g. the booking changed), go to the main content.
       if (previous && document.contains(previous)) previous.focus()
-      else document.getElementById("dash-main")?.focus()
+      else {
+        const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')
+        ;(dialogs[dialogs.length - 1] ?? document.getElementById("dash-main"))?.focus()
+      }
     }
   }, [active, ref])
 }
